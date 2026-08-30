@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montana HUD</title>
+<style>
+body{margin:0;font-family:-apple-system,sans-serif;background:#f3f5f7;color:#17202a}
+header{background:#1d2730;color:#fff;padding:16px}
+h1{margin:0;font-size:20px}
+nav{display:flex;gap:8px;overflow:auto;padding:10px}
+nav button,.btn{border:0;border-radius:10px;padding:12px 14px;background:#e7ebee;font-weight:700;min-height:44px}
+nav button.on,.btn.go{background:#263640;color:#fff}
+section{display:none;padding:12px}section.on{display:block}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.field{flex:1;min-width:130px}
+label{display:block;font-size:12px;color:#667}
+input{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+.small{font-size:12px;color:#667}
+.tank{border:1px solid #e6eaed;border-radius:12px;padding:12px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Montana 3901RK HUD</h1>
+  <div class="small">River Vista - tap tabs below</div>
+</header>
+<nav>
+  <button class="on" data-t="home">Home</button>
+  <button data-t="tanks">Tanks</button>
+  <button data-t="maint">Maint</button>
+  <button data-t="power">Power</button>
+  <button data-t="bills">Bills</button>
+</nav>
+<section id="home" class="on">
+  <div class="card">
+    <b>Buttons should work on this page.</b>
+    <p class="small">Safari: Share, then Add to Home Screen.</p>
+    <p>Lot rent paid through <b>Oct 17, 2026</b>. Next 6 months about <b>$7,000</b>.</p>
+  </div>
+</section>
+<section id="tanks">
+  <div class="card">
+    <h3>Tank log</h3>
+    <div id="tanksBox"></div>
+  </div>
+</section>
+<section id="maint">
+  <div class="card">
+    <h3>Maintenance</h3>
+    <div id="maintBox"></div>
+  </div>
+</section>
+<section id="power">
+  <div class="card">
+    <h3>Power snapshot</h3>
+    <div class="row">
+      <div class="field"><label>EcoFlow 1 %</label><input id="e1" type="number"></div>
+      <div class="field"><label>EcoFlow 2 %</label><input id="e2" type="number"></div>
+      <div class="field"><label>Solar W</label><input id="sw" type="number"></div>
+      <div class="field"><label>12V</label><input id="v12" type="number" step="0.1"></div>
+    </div>
+    <p><button class="btn go" id="saveP">Save</button></p>
+    <p class="small" id="pMsg"></p>
+  </div>
+</section>
+<section id="bills">
+  <div class="card">
+    <p>Lot rent: paid through Oct 17, 2026</p>
+    <p>Next 6 months: about $7,000 due Oct 17</p>
+    <p>Pedestal electric: due 1st</p>
+  </div>
+</section>
+<script>
+var KEY="montana_hud_simple";
+var D={};
+try{D=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){D={}}
+if(!D.tanks)D.tanks={fresh:{},gray:{},black:{}};
+if(!D.maint)D.maint=[["A/C filters",""],["Water filter",""],["Roof/seals",""],["Slide tracks",""],["Detectors",""]];
+function save(){localStorage.setItem(KEY,JSON.stringify(D))}
+function today(){var d=new Date();function z(n){n=String(n);return n.length<2?"0"+n:n}return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())}
+function ago(iso){if(!iso)return "Never";var n=Math.floor((new Date()-new Date(iso+"T12:00:00"))/86400000);return iso+" ("+n+"d ago)"}
+document.querySelectorAll("nav button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll("nav button").forEach(function(x){x.className=""});
+    b.className="on";
+    document.querySelectorAll("section").forEach(function(s){s.className=""});
+    document.getElementById(b.getAttribute("data-t")).className="on";
+  };
+});
+function drawTanks(){
+  var ids=["fresh","gray","black"];
+  document.getElementById("tanksBox").innerHTML=ids.map(function(id){
+    var t=D.tanks[id]||{};
+    return '<div class="tank"><b>'+id.toUpperCase()+'</b><div class="small">Dumped: '+ago(t.dumped)+'<br>Cleaned: '+ago(t.cleaned)+'</div><button class="btn go" data-id="'+id+'" data-f="dumped">Dumped today</button> <button class="btn" data-id="'+id+'" data-f="cleaned">Cleaned today</button></div>';
+  }).join("");
+  document.querySelectorAll("#tanksBox button").forEach(function(btn){
+    btn.onclick=function(){
+      var id=btn.getAttribute("data-id");
+      D.tanks[id]=D.tanks[id]||{};
+      D.tanks[id][btn.getAttribute("data-f")]=today();
+      save(); drawTanks();
+    };
+  });
+}
+function drawMaint(){
+  document.getElementById("maintBox").innerHTML=D.maint.map(function(x,i){
+    return '<div class="tank"><b>'+x[0]+'</b><div class="small">Last: '+(x[1]||"not set")+'</div><button class="btn go" data-i="'+i+'">Done today</button></div>';
+  }).join("");
+  document.querySelectorAll("#maintBox button").forEach(function(btn){
+    btn.onclick=function(){
+      D.maint[Number(btn.getAttribute("data-i"))][1]=today();
+      save(); drawMaint();
+    };
+  });
+}
+document.getElementById("saveP").onclick=function(){
+  D.power={e1:document.getElementById("e1").value,e2:document.getElementById("e2").value,sw:document.getElementById("sw").value,v12:document.getElementById("v12").value,date:today()};
+  save();
+  document.getElementById("pMsg").textContent="Saved "+D.power.date;
+};
+if(D.power){
+  document.getElementById("e1").value=D.power.e1||"";
+  document.getElementById("e2").value=D.power.e2||"";
+  document.getElementById("sw").value=D.power.sw||"";
+  document.getElementById("v12").value=D.power.v12||"";
+  document.getElementById("pMsg").textContent=D.power.date?"Last saved "+D.power.date:"";
+}
+drawTanks();
+drawMaint();
+</script>
+</body>
+</html>
